@@ -5,9 +5,9 @@ env:
   S1_USER: "mitsuha9898@gmail.com.3a36c91d"
   S1_PASS: "Hoangminhhau12345"
   S1_HOST: "51.79.229.203"
-  S2_USER: "yukotyrelle26041997+u21v0r@hotmail.com.1e78d540"
+  S2_USER: "mhauconga12345a@gmail.com.eff8a05a"
   S2_PASS: "Hoangminhhau12345"
-  S2_HOST: "51.79.230.35"
+  S2_HOST: "15.235.165.7"
 
 jobs:
   sync:
