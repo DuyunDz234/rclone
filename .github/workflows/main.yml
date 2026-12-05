@@ -8,12 +8,6 @@ env:
   S2_USER: "comemayyy.c8b0ffe2"
   S2_PASS: "Hoangminhhau12345"
   S2_HOST: "gold.magmanode.com"
-  EXCL: >-
-    --exclude .cache/** --exclude version/** --exclude versions/**
-    --exclude libraries/** --exclude logs/**
-  OPTS: >-
-    --sftp-disable-hashcheck --size-only --ignore-checksum
-    --retries 5 --low-level-retries 10
 
 jobs:
   sync:
@@ -37,38 +31,19 @@ jobs:
             echo "RCLONE_CONFIG_S2_PASS=$(rclone obscure "$S2_PASS")"
           } >> "$GITHUB_ENV"
 
-      - name: "Step 1: Test tốc độ"
-        timeout-minutes: 3
+      - name: Chuyển dữ liệu S1 → S2
         run: |
-          mkdir -p /tmp/t
-          T="--sftp-disable-hashcheck --contimeout 20s --timeout 30s --retries 1"
-
-          echo "== Test TẢI từ server 1 =="
-          START=$(date +%s.%N)
-          rclone copy S1:/ /tmp/t $EXCL $T --max-depth 4 \
-            --min-size 500k --max-transfer 60M --transfers 4 || true
-          END=$(date +%s.%N)
-          BYTES=$(du -sb /tmp/t | cut -f1)
-          echo "Tải: $((BYTES/1048576)) MB, $(echo "scale=2; $BYTES/1048576/($END-$START)" | bc) MB/s"
-
-          echo "== Test ĐẨY lên server 2 =="
-          START=$(date +%s.%N)
-          rclone copy /tmp/t S2:/_speedtest $T --transfers 4
-          END=$(date +%s.%N)
-          echo "Đẩy: $(echo "scale=2; $BYTES/1048576/($END-$START)" | bc) MB/s"
-          rclone purge S2:/_speedtest || true
-          rm -rf /tmp/t
-
-      - name: "Step 2: Chuyển dữ liệu"
-        run: |
-          rclone copy S1:/ S2:/ $EXCL $OPTS \
-            --transfers 24 --checkers 24 \
+          rclone copy S1:/ S2:/ \
+            --exclude ".cache/**" \
+            --exclude "version/**" \
+            --exclude "versions/**" \
+            --exclude "libraries/**" \
+            --exclude "logs/**" \
+            --exclude ".paper-remapped/**" \
+            --sftp-disable-hashcheck --size-only --ignore-checksum \
+            --transfers 24 --checkers 24 --max-backlog 100000 \
             --multi-thread-streams 4 --buffer-size 64M \
             --sftp-concurrency 8 \
-            --stats 15s --stats-one-line -v
-
-      - name: Kiểm tra lại (có thể bỏ qua)
-        continue-on-error: true
-        run: |
-          rclone check S1:/ S2:/ $EXCL --size-only --one-way \
-            --sftp-disable-hashcheck
+            --retries 5 --low-level-retries 10 \
+            --contimeout 30s --timeout 120s \
+            -v --stats 10s --stats-log-level NOTICE
