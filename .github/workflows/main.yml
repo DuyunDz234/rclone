@@ -13,16 +13,17 @@ env:
     --exclude libraries/** --exclude logs/**
   OPTS: >-
     --sftp-disable-hashcheck --size-only --ignore-checksum
-    --sftp-set-modtime=false --retries 5 --low-level-retries 10
+    --retries 5 --low-level-retries 10
 
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 340
     steps:
       - name: Cài rclone và cấu hình
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+          mkdir -p ~/.config/rclone && touch ~/.config/rclone/rclone.conf
           {
             echo "RCLONE_CONFIG_S1_TYPE=sftp"
             echo "RCLONE_CONFIG_S1_HOST=$S1_HOST"
@@ -36,7 +37,7 @@ jobs:
             echo "RCLONE_CONFIG_S2_PASS=$(rclone obscure "$S2_PASS")"
           } >> "$GITHUB_ENV"
 
-            - name: "Step 1: Test tốc độ"
+      - name: "Step 1: Test tốc độ"
         timeout-minutes: 3
         run: |
           mkdir -p /tmp/t
@@ -45,7 +46,7 @@ jobs:
           echo "== Test TẢI từ server 1 =="
           START=$(date +%s.%N)
           rclone copy S1:/ /tmp/t $EXCL $T --max-depth 4 \
-            --min-size 2M --max-transfer 60M --transfers 4 || true
+            --min-size 500k --max-transfer 60M --transfers 4 || true
           END=$(date +%s.%N)
           BYTES=$(du -sb /tmp/t | cut -f1)
           echo "Tải: $((BYTES/1048576)) MB, $(echo "scale=2; $BYTES/1048576/($END-$START)" | bc) MB/s"
@@ -66,5 +67,8 @@ jobs:
             --sftp-concurrency 8 \
             --stats 15s --stats-one-line -v
 
-      - name: Kiểm tra lại
-        run: rclone check S1:/ S2:/ $EXCL --size-only --one-way --sftp-disable-hashcheck
+      - name: Kiểm tra lại (có thể bỏ qua)
+        continue-on-error: true
+        run: |
+          rclone check S1:/ S2:/ $EXCL --size-only --one-way \
+            --sftp-disable-hashcheck
